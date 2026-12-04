@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My AI</title>
+<style>
+  :root { --bg:#f5f5f2; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --accent:#2b6cdf; --line:#e2e2dc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --card:#1f1f1d; --ink:#ececea; --muted:#9a9a94; --line:#33332f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system, system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { max-width:760px; margin:0 auto; padding:18px 16px 6px; display:flex; align-items:baseline; gap:10px; }
+  header h1 { font-size:20px; margin:0; }
+  header span { color:var(--muted); font-size:13px; }
+  #log { max-width:760px; margin:0 auto; padding:8px 16px 120px; display:flex; flex-direction:column; gap:10px; }
+  .m { padding:10px 14px; border-radius:16px; max-width:85%; white-space:pre-wrap; line-height:1.45; font-size:16px; }
+  .u { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:4px; }
+  .a { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .note { align-self:center; color:var(--muted); font-size:14px; text-align:center; max-width:90%; }
+  #bar { width:100%; height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:8px; }
+  #bar div { height:100%; width:0; background:var(--accent); transition:width .2s; }
+  form { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); }
+  .row { max-width:760px; margin:0 auto; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); display:flex; gap:8px; }
+  input { flex:1; padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:16px; }
+  button { padding:12px 16px; border:0; border-radius:14px; background:var(--accent); color:#fff; font-size:16px; }
+  button.ghost { background:transparent; color:var(--muted); border:1px solid var(--line); }
+  button:disabled, input:disabled { opacity:.5; }
+</style>
+</head>
+<body>
+<header><h1>My AI</h1><span>trained from scratch · runs on your device</span></header>
+<div id="log">
+  <div class="note" id="status">Loading…<div id="bar"><div></div></div></div>
+</div>
+<form id="f">
+  <div class="row">
+    <input id="q" placeholder="Type a message…" autocomplete="off" disabled>
+    <button id="send" disabled>Send</button>
+    <button type="button" class="ghost" id="reset">New</button>
+  </div>
+</form>
+<script type="module">
+import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.mjs";
+import { makeTokenizer, makeChat, loadModelBytes } from "./myai.js";
+
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+ort.env.wasm.numThreads = 1;
+
+const log = document.getElementById("log"), q = document.getElementById("q"), send = document.getElementById("send");
+const status = document.getElementById("status"), bar = document.querySelector("#bar div");
+let chat = null, msgs = [], busy = false;
+
+function add(text, cls) {
+  const d = document.createElement("div");
+  d.className = "m " + cls; d.textContent = text;
+  log.appendChild(d); window.scrollTo(0, document.body.scrollHeight);
+  return d;
+}
+function setStatus(t) { status.firstChild.textContent = t; }
+
+async function start() {
+  try {
+    const meta = await (await fetch("model.json")).json();
+    const tok = makeTokenizer(await (await fetch("tokenizer.json")).json());
+    const mb = Math.round(meta.bytes / 1e6);
+    setStatus(`Downloading your AI (${mb} MB, first visit only)…`);
+    let bytes = await loadModelBytes("", meta, (p) => { bar.style.width = (p * 100).toFixed(1) + "%"; });
+    setStatus("Starting the AI on your device…");
+    await new Promise(r => setTimeout(r, 50));
+    const session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    bytes = null;
+    chat = makeChat(ort, session, meta, tok);
+    status.remove();
+    add("Hi! I'm a small AI trained from scratch. Ask me something.", "a");
+    q.disabled = false; send.disabled = false; q.focus();
+  } catch (e) {
+    setStatus("Couldn't start: " + e.message + ". Try reloading, or use a device with more memory.");
+    console.error(e);
+  }
+}
+
+document.getElementById("reset").onclick = () => {
+  if (busy) return;
+  msgs = []; log.querySelectorAll(".m").forEach(n => n.remove());
+  add("New conversation. Ask me something.", "a");
+};
+
+document.getElementById("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = q.value.trim();
+  if (!text || !chat || busy) return;
+  busy = true; q.value = ""; q.disabled = true; send.disabled = true;
+  add(text, "u"); msgs.push({ role: "user", content: text });
+  const d = add("…", "a");
+  try {
+    const reply = await chat.reply(msgs, (s) => { d.textContent = s || "…"; window.scrollTo(0, document.body.scrollHeight); });
+    d.textContent = reply || "(no answer)";
+    msgs.push({ role: "assistant", content: reply });
+  } catch (err) {
+    d.textContent = "Error: " + err.message;
+  }
+  busy = false; q.disabled = false; send.disabled = false; q.focus();
+};
+
+start();
+</script>
+</body>
+</html>

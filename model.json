@@ -1,0 +1,22 @@
+{
+ "parts": [
+  "model.onnx.part0",
+  "model.onnx.part1",
+  "model.onnx.part2",
+  "model.onnx.part3",
+  "model.onnx.part4",
+  "model.onnx.part5"
+ ],
+ "bytes": 537396923,
+ "n_layer": 16,
+ "n_head": 16,
+ "head_dim": 64,
+ "ctx": 1024,
+ "vocab": 32768,
+ "special": {
+  "bos": 0,
+  "user": 1,
+  "assistant": 2,
+  "end": 3
+ }
+}
