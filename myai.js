@@ -122,6 +122,7 @@ export function makeChat(ort, session, meta, tok) {
     const out = [];
     let pos = ids.length;
     for (let n = 0; n < maxNew; n++) {
+      if (n < (opts.minNew ?? 0)) logits[S.end] = -1e9;
       const t = pick(logits, new Set(out.slice(-60)), opts);
       if (t === S.end || pos >= ctx - 1) break;
       out.push(t);

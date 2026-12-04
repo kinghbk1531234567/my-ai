@@ -30,7 +30,7 @@
 </style>
 </head>
 <body>
-<header><h1>My AI</h1><span>trained from scratch · runs on your device</span></header>
+<header><h1>My AI</h1><span>small experimental AI · trained from scratch · often wrong</span></header>
 <div id="log">
   <div class="note" id="status">Loading…<div id="bar"><div></div></div></div>
 </div>
@@ -95,7 +95,7 @@ document.getElementById("f").onsubmit = async (e) => {
   add(text, "u"); msgs.push({ role: "user", content: text });
   const d = add("…", "a");
   try {
-    const reply = await chat.reply(msgs, (s) => { d.textContent = s || "…"; window.scrollTo(0, document.body.scrollHeight); });
+    const reply = await chat.reply(msgs, (s) => { d.textContent = s || "…"; window.scrollTo(0, document.body.scrollHeight); }, { memoryTurns: 1, minNew: 8 });
     d.textContent = reply || "(no answer)";
     msgs.push({ role: "assistant", content: reply });
   } catch (err) {
